@@ -13,8 +13,6 @@ namespace CoreApi.Infrastructure;
 
 public class AuthCheckFilter : IAsyncAuthorizationFilter
 {
-    private const string CustomerGroupPrefix = "99999999";
-
     private sealed record AuthCacheEntry(string UserId, string GroupCode, string GroupPosition);
 
     private readonly IHttpClientFactory _httpClientFactory;
@@ -109,9 +107,13 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
         if (_cache.TryGetValue(cacheKey, out AuthCacheEntry? cachedEntry) &&
             cachedEntry != null &&
             !string.IsNullOrWhiteSpace(cachedEntry.UserId) &&
-            (string.IsNullOrEmpty(userId) || string.Equals(userId, cachedEntry.UserId, StringComparison.OrdinalIgnoreCase)))
+            (string.IsNullOrEmpty(userId) ||
+             AuthUserContextExtensions.IsMasterAccount(cachedEntry.UserId, cachedEntry.GroupCode) ||
+             string.Equals(userId, cachedEntry.UserId, StringComparison.OrdinalIgnoreCase)))
         {
-            if (IsCustomerGroup(cachedEntry.GroupCode) && !allowCustomerGroup)
+            if (!AuthUserContextExtensions.IsMasterAccount(cachedEntry.UserId, cachedEntry.GroupCode) &&
+                AuthUserContextExtensions.IsCustomerGroup(cachedEntry.GroupCode) &&
+                !allowCustomerGroup)
             {
                 _logger.LogWarning(
                     "AuthCheck forbidden (cached): customer group blocked. Path={Path}, UserId={UserId}, GroupCode={GroupCode}, ClientIp={ClientIp}",
@@ -137,7 +139,10 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
             req.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
             req.Headers.Add(_opt.HeaderName, token);
 
-            if (!string.IsNullOrWhiteSpace(clientIp) && !string.IsNullOrWhiteSpace(_opt.ClientIpHeaderName))
+            // 로컬 개발 루프백(127.0.0.1, ::1) 호출 시에는 P 서버 IP 바인딩 불일치 방지를 위해 X-Client-IP 전송 생략
+            if (!string.IsNullOrWhiteSpace(clientIp) &&
+                !IsLoopbackIp(clientIp) &&
+                !string.IsNullOrWhiteSpace(_opt.ClientIpHeaderName))
             {
                 req.Headers.Add(_opt.ClientIpHeaderName, clientIp);
             }
@@ -169,7 +174,8 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
                 resModel == null ||
                 resModel.success != "777" ||
                 resModel.resultjson == null ||
-                !resModel.resultjson.valid)
+                !resModel.resultjson.valid ||
+                string.IsNullOrWhiteSpace(resModel.resultjson.userId))
             {
                 var errCode = (!string.IsNullOrWhiteSpace(resModel?.success) && resModel.success != "777")
                     ? resModel.success
@@ -188,9 +194,8 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
                 return;
             }
 
-            var resolvedUserId = string.IsNullOrWhiteSpace(resModel.resultjson.userId)
-                ? userId
-                : resModel.resultjson.userId;
+            // IDOR 방어: 요청 Body/Header의 user가 아닌 P 서버가 검증해 반환한 resultjson.userId만 신뢰
+            var resolvedUserId = resModel.resultjson.userId;
             var groupCode = resModel.resultjson.groupCode ?? string.Empty;
             var groupPosition = resModel.resultjson.groupPosition ?? string.Empty;
 
@@ -199,8 +204,12 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
                 new AuthCacheEntry(resolvedUserId, groupCode, groupPosition),
                 TimeSpan.FromSeconds(Math.Max(1, _opt.CacheSeconds)));
 
-            // 6. 고객 계정(groupCode "99999999%") 접근 제어 (기본 차단, [AllowCustomerGroup] 엔드포인트만 허용)
-            if (IsCustomerGroup(groupCode) && !allowCustomerGroup)
+            // 6. 계정 유형별 통과 정책
+            // - 마스터 계정(groupCode == "12345678" 또는 verified userId == "onmaster"): 전 엔드포인트 허용
+            // - 외부 고객 계정(groupCode "99999999%"): 기본 403 차단, [AllowCustomerGroup] 엔드포인트(/theme/get)만 허용
+            if (!AuthUserContextExtensions.IsMasterAccount(resolvedUserId, groupCode) &&
+                AuthUserContextExtensions.IsCustomerGroup(groupCode) &&
+                !allowCustomerGroup)
             {
                 _logger.LogWarning(
                     "AuthCheck forbidden: customer group blocked. Path={Path}, UserId={UserId}, GroupCode={GroupCode}, ClientIp={ClientIp}",
@@ -220,9 +229,16 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
         }
     }
 
-    private static bool IsCustomerGroup(string? groupCode) =>
-        !string.IsNullOrEmpty(groupCode) &&
-        groupCode.StartsWith(CustomerGroupPrefix, StringComparison.Ordinal);
+    private static bool IsLoopbackIp(string? ip)
+    {
+        if (string.IsNullOrWhiteSpace(ip))
+            return false;
+
+        if (ip == "127.0.0.1" || ip == "::1" || ip.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return IPAddress.TryParse(ip, out var parsed) && IPAddress.IsLoopback(parsed);
+    }
 
     private static void SetHttpContextUserItems(
         HttpContext httpContext,
@@ -234,6 +250,7 @@ public class AuthCheckFilter : IAsyncAuthorizationFilter
         httpContext.Items["UserId"] = userId;
         httpContext.Items["GroupCode"] = groupCode;
         httpContext.Items["GroupPosition"] = groupPosition;
+        httpContext.Items["IsMasterAccount"] = AuthUserContextExtensions.IsMasterAccount(userId, groupCode);
         httpContext.Items["ClientIp"] = clientIp;
     }
 

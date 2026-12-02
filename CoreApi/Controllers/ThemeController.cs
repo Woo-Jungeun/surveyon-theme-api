@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 using CoreApi.Common;
 using CoreApi.Data;
@@ -21,13 +22,23 @@ public class ThemeController : ControllerBase
     private const string DefaultSurface = "#EFF6FF";
 
     private readonly AppDbContext _db;
+    private readonly AuthOptions _authOptions;
     private readonly ILogger<ThemeController> _logger;
 
-    public ThemeController(AppDbContext db, ILogger<ThemeController> logger)
+    public ThemeController(
+        AppDbContext db,
+        IOptions<AuthOptions> authOptions,
+        ILogger<ThemeController> logger)
     {
         _db = db;
+        _authOptions = authOptions.Value;
         _logger = logger;
     }
+
+    /// <summary>
+    /// 검증된 마스터 계정 여부 (GroupCode == "12345678" 또는 검증된 UserId == "onmaster")
+    /// </summary>
+    private bool IsMasterAccount => HttpContext.IsMasterAccount();
 
     /// <summary>
     /// 1. 프로젝트별 브랜드 테마 조회 (POST /APIs/t/theme/get)
@@ -214,16 +225,18 @@ public class ThemeController : ControllerBase
 
     /// <summary>
     /// 3. 고객사 브랜드 프리셋 목록 조회 (POST /APIs/t/theme/presets)
-    /// - 기본/시스템 프리셋(is_system, is_default) + 요청 사용자가 생성한 프리셋(created_by)만 조회
+    /// - 기본/시스템 프리셋(is_system, is_default) + 검증된 요청 사용자가 생성한 프리셋(created_by)만 조회
+    /// - onmaster 마스터 계정(IsMasterAccount)은 전체 활성 프리셋 조회 허용
     /// </summary>
     [HttpPost("presets")]
     public async Task<IActionResult> GetThemePresets([FromBody] ThemePresetRequest? request, CancellationToken ct)
     {
         var actorUser = ResolveActorUser(request?.User);
+        var isMaster = IsMasterAccount;
 
         var list = await _db.ThemePresets
             .AsNoTracking()
-            .Where(x => x.UseYn == "Y" && (x.IsSystem || x.IsDefault || x.CreatedBy == actorUser))
+            .Where(x => x.UseYn == "Y" && (isMaster || x.IsSystem || x.IsDefault || x.CreatedBy == actorUser))
             .OrderBy(x => x.SortOrder)
             .ThenBy(x => x.PresetId)
             .ToListAsync(ct);
@@ -295,12 +308,24 @@ public class ThemeController : ControllerBase
                 return Ok(ApiResponse.Error("403", "시스템 기본 프리셋은 수정할 수 없습니다."));
             }
 
+            if (!IsMasterAccount &&
+                existing.UseYn == "Y" &&
+                !string.IsNullOrWhiteSpace(existing.CreatedBy) &&
+                !string.Equals(existing.CreatedBy, "system", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(existing.CreatedBy, actorUser, StringComparison.OrdinalIgnoreCase))
+            {
+                return Ok(ApiResponse.Error("403", "본인이 생성한 프리셋만 수정할 수 있습니다."));
+            }
+
             existing.PresetName = presetName;
             existing.PrimaryColor = primaryColor;
             existing.SecondaryColor = secondaryColor;
             existing.SurfaceColor = surfaceColor;
             existing.TableThemeJson = tableThemeJson;
-            existing.CreatedBy = actorUser;
+            if (existing.UseYn != "Y" || string.IsNullOrWhiteSpace(existing.CreatedBy))
+            {
+                existing.CreatedBy = actorUser;
+            }
             existing.UseYn = "Y";
             existing.UpdatedAt = now;
             entity = existing;
@@ -396,7 +421,8 @@ public class ThemeController : ControllerBase
         }
 
         var actorUser = ResolveActorUser(request?.User);
-        if (!string.IsNullOrWhiteSpace(entity.CreatedBy) &&
+        if (!IsMasterAccount &&
+            !string.IsNullOrWhiteSpace(entity.CreatedBy) &&
             !string.Equals(entity.CreatedBy, "system", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(entity.CreatedBy, actorUser, StringComparison.OrdinalIgnoreCase))
         {
@@ -471,22 +497,28 @@ public class ThemeController : ControllerBase
         return Ok(ApiResponse.Ok(result));
     }
 
+    /// <summary>
+    /// IDOR 방어: 요청 Body/Header의 user보다 인증 필터가 검증한 HttpContext.Items["UserId"]를 최우선 신뢰
+    /// (인증 비활성화 개발 모드 DisableAuth == true 인 경우에만 요청 파라미터 폴백 허용)
+    /// </summary>
     private string ResolveActorUser(string? requestUser)
     {
-        if (HttpContext.Items.TryGetValue("UserId", out var ctxUser) &&
-            ctxUser is string s &&
-            !string.IsNullOrWhiteSpace(s))
+        var verifiedUser = HttpContext.GetVerifiedUserId();
+        if (!string.IsNullOrWhiteSpace(verifiedUser))
         {
-            return s;
+            return verifiedUser;
         }
 
-        if (!string.IsNullOrWhiteSpace(requestUser))
-            return requestUser;
-
-        if (Request.Headers.TryGetValue("X-User-Id", out var headerUser) &&
-            !string.IsNullOrWhiteSpace(headerUser.ToString()))
+        if (_authOptions.DisableAuth)
         {
-            return headerUser.ToString();
+            if (!string.IsNullOrWhiteSpace(requestUser))
+                return requestUser.Trim();
+
+            if (Request.Headers.TryGetValue("X-User-Id", out var headerUser) &&
+                !string.IsNullOrWhiteSpace(headerUser.ToString()))
+            {
+                return headerUser.ToString().Trim();
+            }
         }
 
         return "system";
