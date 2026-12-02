@@ -14,8 +14,8 @@ D:\python\Antigravity\(260804)설문온_NewProject\
 ├── CoreApi\                           # [.NET 8 WebAPI C# 백엔드 솔루션]
 │   ├── Program.cs                     # Swagger Auth, CORS, EF Core, HttpClient("AuthCore") 통합
 │   ├── appsettings.json               # 공통 설정 (PostgresHO, Auth 공통 규격)
-│   ├── appsettings.Development.json   # 테스트/개발 서버 설정 (https://stest.hrc.kr/APIs/o/ 탑재)
-│   ├── appsettings.Production.json    # 운영 서버 설정 (https://s.hrc.kr/APIs/o/ 탑재)
+│   ├── appsettings.Development.json   # 테스트/개발 서버 설정 (https://stest.hrc.kr/APIs/p/ 탑재)
+│   ├── appsettings.Production.json    # 운영 서버 설정 (https://s.hrc.kr/APIs/p/ 탑재)
 │   ├── Common\
 │   │   ├── ApiResponse.cs             # HRC 표준 Return JSON 응답 래퍼 (code: 200, success: "777"/errorcode)
 │   │   └── ErrorCodes.cs              # 공통 에러코드 정의
@@ -80,8 +80,8 @@ D:\python\Antigravity\(260804)설문온_NewProject\
 
 ### 2. 환경별 중앙 토큰 인증 연동 (`AuthCheckFilter`)
 - 헤더: `X-Auth-Token` 또는 `Authorization: Bearer <token>`
-- **테스트/개발 환경 (`appsettings.Development.json`)**: `https://stest.hrc.kr/APIs/o/login/token/validate`
-- **운영 환경 (`appsettings.Production.json`)**: `https://s.hrc.kr/APIs/o/login/token/validate`
+- **테스트/개발 환경 (`appsettings.Development.json`)**: `https://stest.hrc.kr/APIs/p/login/token/validate`
+- **운영 환경 (`appsettings.Production.json`)**: `https://s.hrc.kr/APIs/p/login/token/validate`
 
 ---
 

@@ -29,7 +29,9 @@ builder.Services.AddHttpClient("AuthCore", (sp, client) =>
     var authOpts = sp.GetRequiredService<IOptions<AuthOptions>>().Value;
     var baseUrl = !string.IsNullOrWhiteSpace(authOpts.AuthCoreBaseUrl)
         ? authOpts.AuthCoreBaseUrl
-        : (builder.Environment.IsProduction() ? "https://s.hrc.kr/APIs/o/" : "https://stest.hrc.kr/APIs/o/");
+        : (builder.Environment.IsProduction() ? "https://s.hrc.kr/APIs/p/" : "https://stest.hrc.kr/APIs/p/");
+    if (!baseUrl.EndsWith("/"))
+        baseUrl += "/";
     client.BaseAddress = new Uri(baseUrl);
 });
 

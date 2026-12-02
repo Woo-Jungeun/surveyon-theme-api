@@ -4,6 +4,7 @@ using System.Text.Json;
 using CoreApi.Common;
 using CoreApi.Data;
 using CoreApi.Data.Entities;
+using CoreApi.Infrastructure;
 
 namespace CoreApi.Controllers;
 
@@ -30,7 +31,9 @@ public class ThemeController : ControllerBase
 
     /// <summary>
     /// 1. 프로젝트별 브랜드 테마 조회 (POST /APIs/t/theme/get)
+    /// - 화이트라벨 외부 고객 도메인(scs.hrc.kr / scstest.hrc.kr) 접속 시 고객 계정(99999999%)의 단건 조회 예외 허용
     /// </summary>
+    [AllowCustomerGroup]
     [HttpPost("get")]
     public async Task<IActionResult> GetProjectTheme([FromBody] ThemeGetRequest? request, CancellationToken ct)
     {
@@ -470,20 +473,20 @@ public class ThemeController : ControllerBase
 
     private string ResolveActorUser(string? requestUser)
     {
-        if (!string.IsNullOrWhiteSpace(requestUser))
-            return requestUser.Trim();
-
         if (HttpContext.Items.TryGetValue("UserId", out var ctxUser) &&
             ctxUser is string s &&
             !string.IsNullOrWhiteSpace(s))
         {
-            return s.Trim();
+            return s;
         }
+
+        if (!string.IsNullOrWhiteSpace(requestUser))
+            return requestUser;
 
         if (Request.Headers.TryGetValue("X-User-Id", out var headerUser) &&
             !string.IsNullOrWhiteSpace(headerUser.ToString()))
         {
-            return headerUser.ToString().Trim();
+            return headerUser.ToString();
         }
 
         return "system";
