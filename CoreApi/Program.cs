@@ -16,7 +16,7 @@ var pgConn = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(pgConn));
 
 var hoConn = builder.Configuration.GetConnectionString("PostgresHO")
-    ?? "server=10.0.12.95; Port=15300; User Id=jyjang; password=dv5000037$; database=HOpen;";
+    ?? "server=10.0.12.95; Port=15300; User Id=jyjang; password=YOUR_PASSWORD; database=HOpen;";
 builder.Services.AddDbContext<PostgresHoDbContext>(options => options.UseNpgsql(hoConn));
 
 // 3. Add MemoryCache & ErrorCodeService

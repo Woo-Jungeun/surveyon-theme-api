@@ -1,30 +1,108 @@
-# .NET build outputs
+# ==============================================================================
+# .gitignore 표준 템플릿 — 설문온 프로젝트 (Surveyon Project)
+# Backend (.NET 8 Web API) & Frontend (React / Vite)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. 보안 및 민감 정보 (Security & Secrets) - 절대 커밋 금지!
+# ------------------------------------------------------------------------------
+**/appsettings.json
+**/appsettings.*.json
+!**/appsettings.example.json
+
+**/.env
+**/.env.*
+!**/.env.example
+
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+
+# ------------------------------------------------------------------------------
+# 2. .NET / C# 빌드 및 배포 산출물 (Build & Publish Artifacts)
+# ------------------------------------------------------------------------------
 [Bb]in/
 [Oo]bj/
+**/[Bb]in/
+**/[Oo]bj/
 [Pp]ublish/
+**/[Pp]ublish/
 [Ll]og/
 [Ll]ogs/
+*.exe
+*.pdb
 
-# Visual Studio / VS Code / JetBrains
-.vs/
-.vscode/
-.idea/
+# 모든 DLL을 무시하되, 명시적으로 로컬 참조하는 dll 폴더는 보존
+*.dll
+!/API/dll/*.dll
+!API/dll/*.dll
+
+# IDE 개인 사용자 설정 및 캐시
 *.user
-*.suo
 *.userosscache
 *.sln.docstates
+*.suo
+*.userprefs
+*.pidb
+*.booproj
+*.svclog
+.vs/
+**/.vs/
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
+**/Properties/PublishProfiles/
 
-# Node / Frontend build outputs
+# ------------------------------------------------------------------------------
+# 3. Node.js & Frontend (React / Vite)
+# ------------------------------------------------------------------------------
 node_modules/
+**/node_modules/
 dist/
-.env
-.env.local
-.env.*.local
+**/dist/
+build/
+**/build/
+.vite/
+**/.vite/
+.turbo/
+.cache/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# OS generated
-.DS_Store
+# ------------------------------------------------------------------------------
+# 4. 임시 파일, 대용량 데이터 및 로그
+# ------------------------------------------------------------------------------
+**/Excel/temp/
+Excel/temp/
+temp/
+**/temp/
+DataStorage/
+**/DataStorage/
+*.parquet
+*.log
+build_output*.txt
+build_errors*.txt
+
+# ------------------------------------------------------------------------------
+# 5. OS / Python / 에디터 임시 파일
+# ------------------------------------------------------------------------------
 Thumbs.db
-
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.bak
+*.tmp
+*.swp
+*~
