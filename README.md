@@ -1,121 +1,64 @@
-# 🚀 설문온 NewProject - 표준 코어 API & Web UI 템플릿
+# 설문온 브랜드 테마 API (`surveyon-theme-api`)
 
-본 프로젝트는 **설문온 시스템의 표준 아키텍처**를 기반으로 구축된 최신 백엔드(.NET 8 WebAPI) 및 프론트엔드(Vite + React + TypeScript + Tailwind CSS) 스타터 템플릿입니다.
-
-신규 메뉴 또는 신규 모듈을 개발하는 담당자는 본 문서의 가이드를 숙지한 후 개발을 시작해 주시기 바랍니다.
+본 프로젝트는 **설문온(Surveyon) 및 H-SRT 고객사 브랜드 테마 설정 백엔드 서비스(`/APIs/t/theme/*`)**입니다.
+ASP.NET Core 8.0 Web API 및 PostgreSQL(`HTheme`, `HOpen`) 기반으로 동작하며, 모든 요청의 인증은 중앙 로그인 서버(`P`: `/APIs/p/login/token/validate`)와 S2S 연동으로 검증합니다.
 
 ---
 
-## 📁 프로젝트 디렉터리 아키텍처
+## 프로젝트 디렉터리 구조
 
 ```
-D:\python\Antigravity\(260804)설문온_NewProject\
-├── README.md                          # 담당자용 프로젝트 전체 아키텍처 및 개발 가이드
-├── CoreApi\                           # [.NET 8 WebAPI C# 백엔드 솔루션]
-│   ├── Program.cs                     # Swagger Auth, CORS, EF Core, HttpClient("AuthCore") 통합
-│   ├── appsettings.json               # 공통 설정 (PostgresHO, Auth 공통 규격)
-│   ├── appsettings.Development.json   # 테스트/개발 서버 설정 (https://stest.hrc.kr/APIs/p/ 탑재)
-│   ├── appsettings.Production.json    # 운영 서버 설정 (https://s.hrc.kr/APIs/p/ 탑재)
-│   ├── Common\
-│   │   ├── ApiResponse.cs             # HRC 표준 Return JSON 응답 래퍼 (code: 200, success: "777"/errorcode)
-│   │   └── ErrorCodes.cs              # 공통 에러코드 정의
-│   ├── Services\
-│   │   ├── ErrorCodeService.cs        # PostgresHO pro_error_code DB errortext 자동 매핑 서비스
-│   │   └── ProjectSyncService.cs      # APIs/o/project 비동기 동기화 릴레이 서비스
-│   ├── Infrastructure\
-│   │   ├── AuthCheckFilter.cs         # 동적 stest.hrc.kr / s.hrc.kr 토큰 검증 필터 (30s 메모리 캐시)
-│   │   ├── AuthOption.cs              # 인증 설정 바인딩 모델
-│   │   └── GlobalExceptionMiddleware.cs # 전역 예외 캐치 및 pro_error_code 에러 JSON 반환 미들웨어
-│   ├── Data\
-│   │   ├── AppDbContext.cs            # EF Core 메인 DbContext
-│   │   ├── PostgresHoDbContext.cs      # PostgresHO (HOpen) 에러코드 전용 DbContext
-│   │   └── Entities\                  # ProErrorCode.cs, BaseEntity.cs, User.cs, ProjectItem.cs
-│   └── Controllers\
-│       ├── AuthController.cs          # 로그인 컨트롤러
-│       ├── ProjectController.cs       # 프로젝트 동기화 (list_start, list_progress) 프록시 컨트롤러
-│       └── HealthController.cs        # 헬스체크 컨트롤러
-└── WebUI\                             # [Vite + React + TS + Tailwind CSS 프론트엔드]
-    ├── src\
-    │   ├── api\client.ts              # X-Auth-Token 자동 주입 & success == "777" 검증 Axios 클라이언트
-    │   ├── components\layout\         # 상단 헤더, 프로그래스바, 다크/라이트 테마 레이아웃
-    │   ├── context\AuthContext.tsx    # 로그인 세션 Provider
-    │   └── pages\
-    │       ├── LoginPage.tsx          # syhong / 2402033 사전 입력 셋팅 로그인 페이지
-    │       └── ProjectListPage.tsx    # 동기화 폴링 (list_start/list_progress) & 데이터 테이블 UI
-    ├── package.json
-    └── vite.config.ts
+surveyon-theme-api/
+├── README.md                              # 프로젝트 아키텍처 및 운영/배포 보안 가이드
+└── CoreApi/                               # [.NET 8 Web API 백엔드]
+    ├── Program.cs                         # DI, DbContext, CORS, 보안 헤더, HttpClient("AuthCore") 설정
+    ├── CoreApi.csproj                     # Self-contained(win-x64) 및 클린 배포 설정 (pdb/appsettings 제외)
+    ├── web.config                         # IIS In-Process 호스팅, 민감 파일 404 차단 및 X-Powered-By 제거
+    ├── appsettings.example.json           # 환경설정 템플릿 (실제 appsettings*.json은 Git 미추적)
+    ├── Common/
+    │   └── ApiResponse.cs                 # HRC 표준 HTTP 200 JSON 응답 래퍼 (success: "777" / errorcode)
+    ├── Controllers/
+    │   └── ThemeController.cs             # 브랜드 테마 조회/저장/이력 및 프리셋 관리 API (/APIs/t/theme/*)
+    ├── Services/
+    │   ├── ErrorCodeService.cs            # PostgresHO(HOpen) pro_error_code 에러 메시지 매핑 서비스
+    │   └── ProjectPermissionService.cs    # PostgresHO(HOpen) 기반 프로젝트 접근 권한 검증 서비스
+    ├── Infrastructure/
+    │   ├── AuthCheckFilter.cs             # 중앙 P 서버 S2S 토큰 검증, IP 바인딩 캐시, 고객 계정 접근 제어
+    │   ├── AuthOption.cs                  # 인증 및 보안 스위치 옵션 모델
+    │   └── GlobalExceptionMiddleware.cs   # 전역 예외 캐치 및 표준 JSON 에러 반환 미들웨어
+    └── Data/
+        ├── AppDbContext.cs                # HTheme DB (theme_brand, theme_preset, theme_history)
+        └── PostgresHoDbContext.cs         # HOpen DB (pro_error_code 및 프로젝트 권한 조회)
 ```
 
 ---
 
-## 🔑 핵심 시스템 구현 규격
+## 주요 엔드포인트 (`/APIs/t/theme`)
 
-### 1. HTTP 200 기반 HRC 표준 Return JSON 규격 (`ApiResponse<T>`)
-모든 백엔드 API는 **HTTP Status Code 200 OK**로 응답하며, 바디의 `success` 필드로 성공/실패 여부를 표시합니다.
-
-#### 성공 응답 (`success: "777"`)
-```json
-{
-  "code": 200,
-  "success": "777",
-  "message": "성공적으로 처리되었습니다.",
-  "data": { ... },
-  "timestamp": "2026-08-04T16:20:00Z"
-}
-```
-
-#### 에러 응답 (`success = errorcode`, `PostgresHO` `pro_error_code` 메세지 자동 매핑)
-에러 발생 시 `success: "401"`과 같이 에러코드가 반환되며, `message` 필드에는 `PostgresHO` DB (`HOpen`)의 `pro_error_code` 테이블에서 `error_code = "401"`에 해당하는 `errortext` 컬럼 메세지가 자동 매핑됩니다.
-```json
-{
-  "code": 200,
-  "success": "401",
-  "message": "[pro_error_code/errortext] 비정상적 접속을 제한 합니다.",
-  "data": null,
-  "timestamp": "2026-08-04T16:20:00Z"
-}
-```
+| 메서드 & 경로 | 설명 | 비고 |
+| :--- | :--- | :--- |
+| `POST /APIs/t/theme/get` | 프로젝트별 브랜드 테마 단건 조회 | `[AllowCustomerGroup]` (고객 뷰 허용) |
+| `POST /APIs/t/theme/save` | 프로젝트별 브랜드 테마 저장 / 기본값 초기화 및 이력 기록 | 사내/허가 계정 전용 |
+| `POST /APIs/t/theme/history` | 프로젝트별 브랜드 테마 변경 이력 조회 (최근 20건) | 사내/허가 계정 전용 |
+| `POST /APIs/t/theme/presets` | 시스템 기본 프리셋 + 본인 생성 프리셋 목록 조회 | 마스터(`12345678`)는 전체 조회 |
+| `POST /APIs/t/theme/presets/add` | 커스텀 브랜드 프리셋 추가 및 본인 프리셋 수정 | 시스템 프리셋/타인 프리셋 수정 차단 |
+| `POST /APIs/t/theme/presets/delete` | 본인 생성 커스텀 프리셋 소프트 삭제(`use_yn = 'N'`) | 시스템 프리셋/타인 프리셋 삭제 차단 |
 
 ---
 
-### 2. 환경별 중앙 토큰 인증 연동 (`AuthCheckFilter`)
-- 헤더: `X-Auth-Token` 또는 `Authorization: Bearer <token>`
-- **테스트/개발 환경 (`appsettings.Development.json`)**: `https://stest.hrc.kr/APIs/p/login/token/validate`
-- **운영 환경 (`appsettings.Production.json`)**: `https://s.hrc.kr/APIs/p/login/token/validate`
+## 실행 및 클린 배포 방법
 
----
-
-### 3. 프로젝트 목록 비동기 동기화 폴링 규격 (`APIs/o/project`)
-1. **동기화 시작 (`gb: "list_start"`)**:
-   - Request: `{ "gb": "list_start", "user": "syhong" }`
-   - Response: `{ "success": "777", "resultjson": { "jobId": "a1b2...", "status": "processing", "percent": 0 } }`
-2. **주기적 폴링 (`gb: "list_progress"`)**:
-   - Request: `{ "gb": "list_progress", "jobid": "a1b2...", "user": "syhong" }`
-   - Response (진행중): `{ "resultjson": { "status": "processing", "percent": 45, "message": "[7/15] n2026_007 동기화 처리 중..." } }`
-   - Response (완료): `{ "resultjson": { "status": "completed", "percent": 100, "resultjson": [ { ... } ] } }`
-3. **UI 구성**: 프론트엔드에서 0~100% 프로그래스바 및 완료 시 데이터 테이블 자동 표출.
-
----
-
-## 🛠️ 프로젝트 실행 방법
-
-### 백엔드 (`CoreApi`) 실행
-```bash
+### 1. 로컬 개발 환경 설정 및 실행
+1. `CoreApi/appsettings.example.json`을 복사하여 로컬 전용 `CoreApi/appsettings.json`을 구성합니다. (`appsettings*.json`은 절대 Git에 커밋하지 않습니다.)
+2. 개발 서버 실행:
+```powershell
 cd CoreApi
 dotnet restore
-# 테스트 환경 실행 (stest.hrc.kr 호출)
 dotnet run --environment Development
-
-# 운영 환경 실행 (s.hrc.kr 호출)
-dotnet run --environment Production
 ```
-- Swagger UI: `http://localhost:5000/swagger`
 
-### 프론트엔드 (`WebUI`) 실행
-```bash
-cd WebUI
-npm install
-npm run dev
+### 2. 운영/테스트 IIS 클린 빌드 (`appsettings*.json`, `*.pdb` 0건 보장)
+```powershell
+dotnet publish CoreApi/CoreApi.csproj -c Release -o ./publish
 ```
-- 개발 서버: `http://localhost:5173`
-- 기본 로그인 정보: 아이디 `syhong` / 비밀번호 `2402033`
+- 배포 전 운영 서버의 기존 파일은 반드시 **웹루트 외부(`D:\DeployBackup\`)**에 백업한 뒤 바이너리만 반영합니다.

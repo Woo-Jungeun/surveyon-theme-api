@@ -12,6 +12,7 @@
 
 **/.env
 **/.env.*
+**/.env*.local
 !**/.env.example
 
 *.pfx
@@ -30,10 +31,15 @@
 **/[Oo]bj/
 [Pp]ublish/
 **/[Pp]ublish/
+[Pp]ublish_clean/
+**/[Pp]ublish_clean/
 [Ll]og/
 [Ll]ogs/
 *.exe
 *.pdb
+*.map
+*.sql
+*.zip
 
 # 모든 DLL을 무시하되, 명시적으로 로컬 참조하는 dll 폴더는 보존
 *.dll
